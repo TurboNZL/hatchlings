@@ -1,0 +1,14 @@
+parent = "61179889a6ac00e9a84181adea997dd193302100cc7a8e3bacc21ce489086e2d"
+
+[pins]
+
+[manifest]
+name = "clip-mixer"
+slot = "audio.mixer/v1"
+set = "audio"
+summary = "Play many audio clips at once on one output: play/restart, stop, stop all, progress per clip, master volume"
+needs = []
+usage = "let mut m = Mixer::new()?; m.play(id, &path)?; (other ids keep playing) m.progress(id) -> Some(0..=1) while sounding; m.stop(id); m.stop_all(); repaint while m.any_playing(); mixer.set_volume(0..=1) sets the volume of every clip"
+
+[manifest.crates]
+rodio = "0.22"
