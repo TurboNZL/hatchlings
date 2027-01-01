@@ -1,0 +1,12 @@
+[pins]
+
+[manifest]
+name = "loop-mixer"
+slot = "audio.mixer/v1"
+set = "audio"
+summary = "Loop many sounds at once on one output, each with its own volume; stop one or all; streams from disk"
+needs = []
+usage = "let mut m = LoopMixer::new()?; m.play(id, &path, volume)?; (loops until stopped) m.set_volume(id, 0..=1); m.playing(id); m.stop(id); m.stop_all()"
+
+[manifest.crates]
+rodio = "0.22"
