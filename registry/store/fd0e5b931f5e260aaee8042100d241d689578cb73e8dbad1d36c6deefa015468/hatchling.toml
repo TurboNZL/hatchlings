@@ -1,0 +1,17 @@
+[pins]
+spring = "9a49846c834461260d43570dbd0f28e1a7079dc8aa5be2e2454de7436a924604"
+theme = "b57e40d89e649149daf2689a7830a4d1ca6370c2abaf6c3c220193f9a361f7e7"
+
+[manifest]
+name = "slider"
+slot = "ui.slider/v1"
+set = "m3e"
+summary = "M3 Expressive slider for volume or any amount: thick track, bar handle that narrows while held, drag or click, arrow keys"
+needs = [
+    "theme",
+    "spring",
+]
+usage = "keep a Slider::default() per slider; if slider.show(ui, &mut volume, width).changed() { .. } where volume is 0.0..=1.0"
+
+[manifest.crates]
+eframe = "0.38"
