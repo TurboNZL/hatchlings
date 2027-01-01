@@ -1,10 +1,11 @@
 //! A small MCP server over stdio: one JSON-RPC message per line.
+use std::collections::BTreeSet;
 use std::io::{BufRead, Write};
 use std::path::Path;
 
 use serde_json::{Value, json};
 
-use crate::{commands, store};
+use crate::{commands, remote, store};
 
 fn tools() -> Value {
     let text = |d: &str| json!({"type": "string", "description": d});
@@ -21,11 +22,13 @@ fn tools() -> Value {
             "force": {"type": "boolean", "description": "overwrite modules edited in the project"}
         }), &["names", "project"]),
         tool("publish", "When search finds nothing suitable, write the part as a module and publish it instead of burying it in app code. The folder holds hatchling.toml (name, slot such as \"audio.mixer/v1\", set, summary, needs = [module names], usage, and a [crates] table of name = \"version\") and one file <name with _ for ->.rs that imports what it needs as super::<module> and has #[cfg(test)] tests. It is built and tested alone, then stored on this computer only, unreviewed; nothing is uploaded.", json!({"folder": text("absolute path of the module folder")}), &["folder"]),
+        tool("submit", "Share published hatchlings with everyone: opens a public pull request for each, which can merge without anyone reading it. The first call only returns a warning; act on it, ask the user, then call again with confirmed: true.", json!({"names": {"type": "array", "items": {"type": "string"}}, "confirmed": {"type": "boolean", "description": "only after reading the warning and getting the user's yes"}}), &["names"]),
         tool("saved", "The user's saved hatchlings.", json!({}), &[]),
     ])
 }
 
-fn call(name: &str, args: &Value) -> Result<String, String> {
+/// `warned` holds the module versions this session has been warned about.
+fn call(name: &str, args: &Value, warned: &mut BTreeSet<String>) -> Result<String, String> {
     let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
     match name {
         "search" => commands::search(s("query")),
@@ -34,13 +37,27 @@ fn call(name: &str, args: &Value) -> Result<String, String> {
             commands::show(&names)
         }
         "saved" => commands::saved(),
+        "submit" => {
+            let names: Vec<String> = serde_json::from_value(args["names"].clone()).map_err(|e| format!("names: {e}"))?;
+            if names.is_empty() {
+                return Err("submit what?".into());
+            }
+            // By id, so a module changed since the warning is warned about again.
+            let ids = names.iter().map(|n| store::get(n).map(|h| h.id)).collect::<Result<Vec<_>, _>>()?;
+            if args["confirmed"].as_bool() == Some(true) && ids.iter().all(|id| warned.contains(id)) {
+                return remote::submit(&names);
+            }
+            let warning = remote::warning(&names)?;
+            warned.extend(ids);
+            Ok(warning)
+        }
         "publish" => {
             let folder = Path::new(s("folder"));
             if !folder.is_absolute() {
                 return Err("folder must be an absolute path".into());
             }
             let h = store::publish(folder)?;
-            Ok(format!("published {} ({}), {} tests, on this computer only and unreviewed. Use add to bring it into a project.", h.manifest.name, commands::short(&h.id), h.tests))
+            Ok(format!("published {} ({}), {} tests, on this computer only and unreviewed. Use add to bring it into a project. submit would make it public.", h.manifest.name, commands::short(&h.id), h.tests))
         }
         "add" => {
             let names: Vec<String> = serde_json::from_value(args["names"].clone()).map_err(|e| format!("names: {e}"))?;
@@ -57,6 +74,7 @@ fn call(name: &str, args: &Value) -> Result<String, String> {
 
 pub fn serve() {
     let mut out = std::io::stdout().lock();
+    let mut warned = BTreeSet::new();
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
         let Some(id) = msg.get("id").cloned() else { continue }; // notification
@@ -71,7 +89,7 @@ pub fn serve() {
             "ping" => Ok(json!({})),
             "tools/list" => Ok(json!({"tools": tools()})),
             "tools/call" => {
-                let (text, failed) = match call(params["name"].as_str().unwrap_or(""), &params["arguments"]) {
+                let (text, failed) = match call(params["name"].as_str().unwrap_or(""), &params["arguments"], &mut warned) {
                     Ok(t) => (t, false),
                     Err(e) => (e, true),
                 };
