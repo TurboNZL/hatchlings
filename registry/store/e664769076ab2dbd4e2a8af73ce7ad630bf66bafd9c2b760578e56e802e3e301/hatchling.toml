@@ -1,0 +1,11 @@
+[pins]
+
+[manifest]
+name = "saved-list"
+slot = "platform.storage/v1"
+set = "platform"
+summary = "Remember a list of text between launches (files on a board, recent items, settings) in the user's config folder; no dependencies"
+needs = []
+usage = 'let items = saved_list::load("my-app", "sounds"); after a change: saved_list::save("my-app", "sounds", &items)?; for paths use to_string_lossy, for a number to_string'
+
+[manifest.crates]
