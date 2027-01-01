@@ -1,0 +1,8 @@
+name = "wavy-progress"
+slot = "ui.seekbar/v1"
+set = "m3e"
+summary = "M3 Expressive wavy progress bar with click/drag seeking; flattens when paused"
+needs = ["theme", "spring"]
+usage = "keep a WavyProgress::default(); if let Some(f) = bar.show(ui, fraction, playing) { seek to f * duration }"
+[crates]
+eframe = "0.38"

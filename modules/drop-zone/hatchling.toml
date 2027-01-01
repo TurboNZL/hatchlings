@@ -1,0 +1,8 @@
+name = "drop-zone"
+slot = "ui.dropzone/v1"
+set = "m3e"
+summary = "File drag-and-drop: a morphing M3E shape empty state, plus dropped audio paths"
+needs = ["theme", "spring"]
+usage = "let files = drop_zone::dropped_audio(ctx); when the queue is empty: zone.show(ui) fills the remaining space"
+[crates]
+eframe = "0.38"

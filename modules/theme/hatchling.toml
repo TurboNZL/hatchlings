@@ -1,0 +1,8 @@
+name = "theme"
+slot = "ui.theme/v1"
+set = "m3e"
+summary = "Material 3 Expressive dark colour roles, shape scale and egui setup"
+needs = []
+usage = "theme::apply(ctx) once at startup; read colours as theme::PRIMARY etc."
+[crates]
+eframe = "0.38"

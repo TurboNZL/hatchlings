@@ -1,0 +1,26 @@
+name: verify
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libxkbcommon-dev libwayland-dev
+      - run: cargo test --release --manifest-path hatch/Cargo.toml
+      - name: Build and test every module on its own
+        run: |
+          export HATCH_HOME="$RUNNER_TEMP/hatchlings"
+          cargo build --release --manifest-path hatch/Cargo.toml
+          cd modules
+          ../hatch/target/release/hatch publish theme spring icons button-group wavy-progress drop-zone track-list queue audio-player window | tee ../verified.txt
+      - name: Sign what was verified
+        if: github.event_name == 'push' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: verified.txt

@@ -1,0 +1,7 @@
+name = "queue"
+slot = "audio.queue/v1"
+set = "audio"
+summary = "Play queue: add files, next, previous, select (no audio, no UI)"
+needs = []
+usage = "let mut q = Queue::default(); if let Some(path) = q.add(files) { player.load(&path) } ; q.next() / q.previous() / q.select(i) return the path to load"
+[crates]

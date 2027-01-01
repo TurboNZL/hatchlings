@@ -1,0 +1,8 @@
+name = "audio-player"
+slot = "audio.playback/v1"
+set = "audio"
+summary = "Play one audio file: load, pause, resume, seek, position, duration, finished"
+needs = []
+usage = "let mut p = Player::new()?; p.load(&path)?; p.toggle(); p.fraction(); p.seek_fraction(0.5); if p.finished() { load the next one }; repaint periodically while p.playing()"
+[crates]
+rodio = "0.23"

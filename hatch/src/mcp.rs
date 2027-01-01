@@ -1,0 +1,78 @@
+//! A small MCP server over stdio: one JSON-RPC message per line.
+use std::io::{BufRead, Write};
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use crate::commands;
+
+fn tools() -> Value {
+    let text = |d: &str| json!({"type": "string", "description": d});
+    let tool = |name: &str, desc: &str, props: Value, required: &[&str]| {
+        json!({"name": name, "description": desc, "inputSchema": {"type": "object", "properties": props, "required": required}})
+    };
+    json!([
+        tool("search", "Search Hatchlings, a store of small tested Rust modules (UI, audio, platform). Search before writing code. An empty query lists all.", json!({"query": text("words to match")}), &[]),
+        tool("show", "One hatchling: what it needs, how to use it, and its source.", json!({"name": text("name or id")}), &["name"]),
+        tool("add", "Copy hatchlings and their dependencies into an existing cargo project and pin them in hatch.lock.", json!({
+            "names": {"type": "array", "items": {"type": "string"}},
+            "project": text("absolute path of the folder holding Cargo.toml"),
+            "use": {"type": "object", "additionalProperties": {"type": "string"}, "description": "swap a dependency for another module in the same slot, e.g. {\"theme\": \"light-theme\"}"},
+            "force": {"type": "boolean", "description": "overwrite modules edited in the project"}
+        }), &["names", "project"]),
+        tool("saved", "The user's saved hatchlings.", json!({}), &[]),
+    ])
+}
+
+fn call(name: &str, args: &Value) -> Result<String, String> {
+    let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
+    match name {
+        "search" => commands::search(s("query")),
+        "show" => commands::show(s("name")),
+        "saved" => commands::saved(),
+        "add" => {
+            let names: Vec<String> = serde_json::from_value(args["names"].clone()).map_err(|e| format!("names: {e}"))?;
+            let project = Path::new(s("project"));
+            if !project.is_absolute() {
+                return Err("project must be an absolute path".into());
+            }
+            let uses = args["use"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect::<Vec<_>>();
+            commands::add(&names, &uses, project, args["force"].as_bool().unwrap_or(false))
+        }
+        _ => Err(format!("unknown tool {name}")),
+    }
+}
+
+pub fn serve() {
+    let mut out = std::io::stdout().lock();
+    for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+        let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
+        let Some(id) = msg.get("id").cloned() else { continue }; // notification
+        let params = &msg["params"];
+        let result = match msg["method"].as_str().unwrap_or("") {
+            "initialize" => Ok(json!({
+                "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "hatchlings", "version": env!("CARGO_PKG_VERSION")},
+                "instructions": "Before writing a component in Rust, search Hatchlings. Add what fits and write only the glue between them."
+            })),
+            "ping" => Ok(json!({})),
+            "tools/list" => Ok(json!({"tools": tools()})),
+            "tools/call" => {
+                let (text, failed) = match call(params["name"].as_str().unwrap_or(""), &params["arguments"]) {
+                    Ok(t) => (t, false),
+                    Err(e) => (e, true),
+                };
+                Ok(json!({"content": [{"type": "text", "text": text}], "isError": failed}))
+            }
+            m => Err(json!({"code": -32601, "message": format!("unknown method {m}")})),
+        };
+        let reply = match result {
+            Ok(r) => json!({"jsonrpc": "2.0", "id": id, "result": r}),
+            Err(e) => json!({"jsonrpc": "2.0", "id": id, "error": e}),
+        };
+        if writeln!(out, "{reply}").and_then(|_| out.flush()).is_err() {
+            break;
+        }
+    }
+}

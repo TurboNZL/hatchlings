@@ -1,0 +1,8 @@
+name = "track-list"
+slot = "ui.tracklist/v1"
+set = "m3e"
+summary = "Scrollable M3E list of queued files with the current one highlighted"
+needs = ["theme"]
+usage = "if let Some(i) = track_list::show(ui, queue.tracks(), queue.index()) { queue.select(i) }"
+[crates]
+eframe = "0.38"

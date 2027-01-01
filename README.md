@@ -1,0 +1,34 @@
+# Hatchlings
+
+Small, tested modules that coding agents find and assemble instead of rewriting.
+
+    ./install.sh        build, publish the bundled modules, register with Claude Code
+    hatch search m3e    find modules
+    hatch show <name>   details and source
+    hatch add <name>... copy into the cargo project here, pinned in hatch.lock
+    hatch publish <dir> build and test a module alone, then store it
+    hatch add <name> --use theme=<other>   swap in another module for the same slot
+    hatch simulate-review                  odds of bad accounts passing a review
+
+A module is a folder in `modules/`: `hatchling.toml` and one Rust file. Its id is
+a hash of its manifest, code and pinned dependencies. Publishing a change makes a
+new id that records the old one as its parent; nothing is overwritten. The
+"touches" line comes from a text scan of the source and is not a sandbox.
+
+Dependencies: a module's pins record what it was tested with. If two modules
+want different versions of one, a single version is chosen and kept only if
+everything still builds and passes. A slot is still just a label: a substitute
+that compiles and passes is accepted, and nothing checks it behaves the same.
+
+Review: `hatch/src/review.rs` holds the rules for random peer review. They are
+not connected to any server. Still open: fake accounts made patiently, reviewers
+who approve without reading, and test reviews with known answers to catch them.
+
+`.github/workflows/verify.yml` runs the builds and tests on GitHub and signs the
+result on public repos. It has not been run yet, as this folder is not pushed.
+
+The store lives in `~/.local/share/hatchlings` (override with `HATCH_HOME`).
+
+Not built yet: splitting an existing repo into modules, sharing between machines,
+the website and watch list (`hatch save` is a local stand-in), and languages other
+than Rust.

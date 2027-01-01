@@ -1,0 +1,9 @@
+name = "window"
+slot = "platform.window/v1"
+set = "platform"
+summary = "eframe window options that make file drag-and-drop work on Linux (uses XWayland)"
+needs = []
+usage = "eframe::run_native(title, window::options(title, [420.0, 640.0]), ..). Without this, drops are silently ignored on Wayland."
+[crates]
+eframe = "0.38"
+winit = "0.30"

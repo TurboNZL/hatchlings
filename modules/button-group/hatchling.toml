@@ -1,0 +1,8 @@
+name = "button-group"
+slot = "ui.transport/v1"
+set = "m3e"
+summary = "Previous / play-pause / next button group: pressed button widens and neighbours give way, shapes morph"
+needs = ["theme", "spring", "icons"]
+usage = "keep a Transport::default() in your app; match transport.show(ui, playing, NEIGHBOUR_MATCH) { Some(Action::PlayPause) => .. }"
+[crates]
+eframe = "0.38"
