@@ -1,6 +1,7 @@
 name: verify
 on:
   push:
+    branches: [main]
   pull_request:
 # Building a submitted module can run a stranger's code, so that job can only
 # read. Signing happens afterwards, in a job that builds nothing.
@@ -18,7 +19,11 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: test -z "$(git diff --name-only --diff-filter=MDR "$BASE" HEAD -- registry/store)"
+        # Contents are checked against the id below, so here it is enough that
+        # no id disappears.
+        run: |
+          ids() { git ls-tree -r --name-only "$1" registry/store | cut -d/ -f3 | cut -d. -f1 | sort -u; }
+          test -z "$(comm -23 <(ids "$BASE") <(ids HEAD))"
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libxkbcommon-dev libwayland-dev
       - run: cargo test --release --manifest-path hatch/Cargo.toml
       - run: cargo test --release --manifest-path server/Cargo.toml

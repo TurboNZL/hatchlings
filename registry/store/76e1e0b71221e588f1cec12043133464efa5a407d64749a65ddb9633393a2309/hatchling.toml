@@ -1,0 +1,19 @@
+parent = "3948591f4a756c09"
+
+[pins]
+spring = "9a49846c834461260d43570dbd0f28e1a7079dc8aa5be2e2454de7436a924604"
+theme = "b57e40d89e649149daf2689a7830a4d1ca6370c2abaf6c3c220193f9a361f7e7"
+
+[manifest]
+name = "wavy-progress"
+slot = "ui.seekbar/v1"
+set = "m3e"
+summary = "M3 Expressive wavy progress bar with click/drag seeking; flattens when paused"
+needs = [
+    "theme",
+    "spring",
+]
+usage = "keep a WavyProgress::default(); if let Some(f) = bar.show(ui, fraction, playing) { seek to f * duration }"
+
+[manifest.crates]
+eframe = "0.38"

@@ -12,7 +12,8 @@ Small, tested modules that coding agents find and assemble instead of rewriting.
     hatch add <name> --use theme=<other>   swap in another module for the same slot
     cargo run --manifest-path server/Cargo.toml   odds of bad accounts passing a review
 
-Over MCP, agents get `search`, `show`, `add`, `saved` and `publish`. Publishing is
+Over MCP, agents get `search`, `show`, `add`, `saved` and `publish`. A module with compiler
+warnings of its own is refused. Publishing is
 local only: nothing is uploaded or reviewed yet.
 
 A module is a folder in `modules/`: `hatchling.toml` and one Rust file. Its id is

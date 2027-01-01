@@ -1,0 +1,15 @@
+parent = "2caf5b56bc35fb6a"
+
+[pins]
+theme = "b57e40d89e649149daf2689a7830a4d1ca6370c2abaf6c3c220193f9a361f7e7"
+
+[manifest]
+name = "track-list"
+slot = "ui.tracklist/v1"
+set = "m3e"
+summary = "Scrollable M3E list of queued files with the current one highlighted"
+needs = ["theme"]
+usage = "if let Some(i) = track_list::show(ui, queue.tracks(), queue.index()) { queue.select(i) }"
+
+[manifest.crates]
+eframe = "0.38"

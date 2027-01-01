@@ -1,0 +1,14 @@
+parent = "b9492cb32bdbbe21"
+
+[pins]
+
+[manifest]
+name = "audio-player"
+slot = "audio.playback/v1"
+set = "audio"
+summary = "Play one audio file: load, pause, resume, seek, skip back/forward by seconds, position, duration, finished"
+needs = []
+usage = "let mut p = Player::new()?; p.load(&path)?; p.toggle(); p.fraction(); p.seek_fraction(0.5); p.seek_by(-30)?; p.seek_to(Duration::from_secs(60))?; if p.finished() { load the next one }; repaint periodically while p.playing()"
+
+[manifest.crates]
+rodio = "0.23"
