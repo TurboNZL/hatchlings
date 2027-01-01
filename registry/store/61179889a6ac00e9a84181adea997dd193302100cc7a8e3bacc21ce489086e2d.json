@@ -1,0 +1,22 @@
+{
+  "id": "61179889a6ac00e9a84181adea997dd193302100cc7a8e3bacc21ce489086e2d",
+  "manifest": {
+    "name": "clip-mixer",
+    "slot": "audio.mixer/v1",
+    "set": "audio",
+    "summary": "Play many audio clips at once on one output: play/restart, stop, stop all, progress per clip",
+    "needs": [],
+    "usage": "let mut m = Mixer::new()?; m.play(id, &path)?; (other ids keep playing) m.progress(id) -> Some(0..=1) while sounding; m.stop(id); m.stop_all(); repaint while m.any_playing()",
+    "crates": {
+      "rodio": "0.22"
+    }
+  },
+  "pins": {},
+  "parent": null,
+  "touches": [
+    "files",
+    "audio output"
+  ],
+  "tests": 1,
+  "code": "//! Many clips on one output device. Each id has at most one voice; different\n//! ids sound together.\nuse std::collections::HashMap;\nuse std::fs::File;\nuse std::path::Path;\nuse std::time::Duration;\n\nuse rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Source};\n\nstruct Voice {\n    sink: rodio::Player,\n    duration: Option<Duration>,\n}\n\npub struct Mixer {\n    device: MixerDeviceSink,\n    voices: HashMap<u64, Voice>,\n}\n\nimpl Mixer {\n    /// Fails if the machine has no audio output.\n    pub fn new() -> Result<Self, String> {\n        let mut device = DeviceSinkBuilder::open_default_sink().map_err(|e| e.to_string())?;\n        device.log_on_drop(false);\n        Ok(Self { device, voices: HashMap::new() })\n    }\n\n    /// Plays `path` from the start, restarting it if `id` is already sounding.\n    pub fn play(&mut self, id: u64, path: &Path) -> Result<(), String> {\n        self.voices.retain(|&k, v| k != id && !v.sink.empty());\n        let file = File::open(path).map_err(|e| e.to_string())?;\n        let source = Decoder::try_from(file).map_err(|e| e.to_string())?;\n        let duration = source.total_duration();\n        let sink = rodio::Player::connect_new(self.device.mixer());\n        sink.append(source);\n        self.voices.insert(id, Voice { sink, duration });\n        Ok(())\n    }\n\n    pub fn stop(&mut self, id: u64) {\n        // Dropping a player silences it.\n        self.voices.remove(&id);\n    }\n\n    pub fn stop_all(&mut self) {\n        self.voices.clear();\n    }\n\n    /// `None` when `id` is silent; 0 while sounding if the length is unknown.\n    pub fn progress(&self, id: u64) -> Option<f32> {\n        let voice = self.voices.get(&id).filter(|v| !v.sink.empty())?;\n        Some(fraction(voice.sink.get_pos(), voice.duration))\n    }\n\n    pub fn any_playing(&self) -> bool {\n        self.voices.values().any(|v| !v.sink.empty())\n    }\n}\n\nfn fraction(position: Duration, length: Option<Duration>) -> f32 {\n    match length {\n        Some(d) if !d.is_zero() => (position.as_secs_f32() / d.as_secs_f32()).min(1.0),\n        _ => 0.0,\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn progress_stays_in_range() {\n        let s = Duration::from_secs;\n        assert_eq!(fraction(s(1), Some(s(4))), 0.25);\n        assert_eq!(fraction(s(9), Some(s(4))), 1.0);\n        assert_eq!(fraction(s(9), Some(s(0))), 0.0);\n        assert_eq!(fraction(s(9), None), 0.0);\n    }\n}\n"
+}
