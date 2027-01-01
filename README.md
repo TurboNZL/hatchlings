@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" width="96" alt="">
+
 # Hatchlings
 
 Small, tested modules that coding agents find and assemble instead of rewriting.
@@ -8,7 +10,7 @@ Small, tested modules that coding agents find and assemble instead of rewriting.
     hatch add <name>... copy into the cargo project here, pinned in hatch.lock
     hatch publish <dir> build and test a module alone, then store it
     hatch add <name> --use theme=<other>   swap in another module for the same slot
-    hatch simulate-review                  odds of bad accounts passing a review
+    cargo run --manifest-path server/Cargo.toml   odds of bad accounts passing a review
 
 A module is a folder in `modules/`: `hatchling.toml` and one Rust file. Its id is
 a hash of its manifest, code and pinned dependencies. Publishing a change makes a
@@ -20,7 +22,7 @@ want different versions of one, a single version is chosen and kept only if
 everything still builds and passes. A slot is still just a label: a substitute
 that compiles and passes is accepted, and nothing checks it behaves the same.
 
-Review: `hatch/src/review.rs` holds the rules for random peer review. They are
+Review: `server/src/review.rs` holds the rules for random peer review. They are
 not connected to any server. Still open: fake accounts made patiently, reviewers
 who approve without reading, and test reviews with known answers to catch them.
 
@@ -31,7 +33,8 @@ Licences: modules are 0BSD (no credit needed) unless `hatchling.toml` sets
 `credit = "Name"`, which makes that module MIT. `add` then writes
 `src/hatchlings/CREDITS.md`, which the app has to ship. Modules split from other
 people's code will need to keep their original licence; that is not built.
-The platform itself has no licence yet.
+`hatch/` (the tool and MCP server) is Apache-2.0. `server/` holds rules for the
+future online service and is not licensed for reuse yet.
 
 The store lives in `~/.local/share/hatchlings` (override with `HATCH_HOME`).
 

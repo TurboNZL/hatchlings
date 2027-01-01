@@ -1,7 +1,6 @@
 mod commands;
 mod mcp;
 mod resolve;
-mod review;
 mod store;
 
 use std::env;
@@ -16,7 +15,6 @@ const HELP: &str = "hatch — small tested modules for your agent
   hatch publish <dir>...        build, test and store the module in each folder
   hatch save <name>             remember one
   hatch saved                   list what you saved
-  hatch simulate-review         how often bad accounts could pass a review
   hatch mcp                     serve agents over MCP";
 
 fn run(args: &[String]) -> store::Result<String> {
@@ -52,7 +50,6 @@ fn run(args: &[String]) -> store::Result<String> {
         }
         Some("save") => commands::save(rest.first().ok_or("save what?")?),
         Some("saved") => commands::saved(),
-        Some("simulate-review") => Ok(review::simulate()),
         _ => Ok(HELP.into()),
     }
 }
