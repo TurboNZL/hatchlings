@@ -1,0 +1,19 @@
+parent = "2fdf3aa16ce966c0e8a8c2755b613305a320166e8ec7d5645e321dab4445f1d5"
+
+[pins]
+spring = "9a49846c834461260d43570dbd0f28e1a7079dc8aa5be2e2454de7436a924604"
+theme = "b57e40d89e649149daf2689a7830a4d1ca6370c2abaf6c3c220193f9a361f7e7"
+
+[manifest]
+name = "pad-grid"
+slot = "ui.padgrid/v1"
+set = "m3e"
+summary = "M3 Expressive grid of square pads that morph when pressed and show playback progress; right-click to stop or remove"
+needs = [
+    "spring",
+    "theme",
+]
+usage = "keep a PadGrid::default(); match grid.show(ui, &[Pad { label: &name, progress: None }]) { Some(PadAction::Play(i)) => .., Some(PadAction::Stop(i)) => .., Some(PadAction::Remove(i)) => .., None => {} }; after removing pad i call grid.remove(i)"
+
+[manifest.crates]
+eframe = "0.38"
