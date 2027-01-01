@@ -257,6 +257,53 @@ pub fn submit(names: &[String]) -> Result<String> {
     Ok(report.join("\n"))
 }
 
+/// Whether a word looks like an address or a secret key.
+fn private_word(word: &str) -> bool {
+    let email = word.split_once('@').is_some_and(|(user, host)| !user.is_empty() && host.contains('.'));
+    let key = ["ghp_", "github_pat_", "sk-", "AKIA"].iter().any(|p| word.starts_with(p)) && word.len() >= 20;
+    email || key
+}
+
+/// Lines that may hold something private. A hint for the reader, not a guarantee.
+fn private_lines(file: &str, text: &str) -> Vec<String> {
+    let paths = ["/home/", "/Users/", "\\Users\\", "PRIVATE KEY"];
+    text.lines()
+        .enumerate()
+        .filter(|(_, line)| {
+            let mut words = line.split(|c: char| !(c.is_alphanumeric() || "_-.@+".contains(c)));
+            paths.iter().any(|p| line.contains(p)) || words.any(private_word)
+        })
+        .map(|(n, line)| format!("{file}:{}: {}", n + 1, line.trim()))
+        .collect()
+}
+
+/// The warning an agent gets before anything is published.
+pub fn warning(names: &[String]) -> Result<String> {
+    let mut queue: Vec<Hatchling> = names.iter().map(|n| store::get(n)).collect::<Result<_>>()?;
+    let mut seen = BTreeSet::new();
+    let mut found = Vec::new();
+    while let Some(h) = queue.pop() {
+        if !seen.insert(h.id.clone()) {
+            continue;
+        }
+        found.extend(private_lines(&format!("{}.rs", h.module()), &h.code));
+        let manifest = toml::to_string_pretty(&h.manifest).map_err(|e| e.to_string())?;
+        found.extend(private_lines(&format!("{} hatchling.toml", h.manifest.name), &manifest));
+        for id in h.pins.values() {
+            queue.push(store::get_id(id)?);
+        }
+    }
+    let flagged = if found.is_empty() {
+        "A simple scan found no paths, email addresses or keys, but it misses a lot.".to_string()
+    } else {
+        format!("These lines look private:\n  {}", found.join("\n  "))
+    };
+    Ok(format!(
+        "NOTHING HAS BEEN SUBMITTED YET.\n\nsubmit publishes {} and any new dependencies to a PUBLIC repository under the user's GitHub account. It cannot be taken back, and nobody has to read it before it is merged.\n\nBefore going on:\n1. Read the source with show. Look for file paths, names, email addresses, keys, private project details, and code copied from somewhere whose licence does not allow this.\n2. Tell the user what will be published and get their yes.\n\n{flagged}\n\nThen call submit again with the same names and confirmed: true.",
+        names.join(", ")
+    ))
+}
+
 /// What the registry's own checks run: every file matches its id, and every
 /// named module builds and passes its tests with what it is pinned to.
 pub fn verify(registry: &Path) -> Result<String> {
@@ -273,4 +320,15 @@ pub fn verify(registry: &Path) -> Result<String> {
         report.push_str(&format!("ok {name}\n"));
     }
     Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_lines_are_flagged() {
+        let code = "let a = \"/home/sam/x\";\n// sam@example.org\nlet k = \"ghp_0123456789abcdefghij\";\nlet task = \"risk-free\";";
+        assert_eq!(private_lines("m.rs", code).len(), 3);
+    }
 }
