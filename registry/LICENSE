@@ -1,0 +1,8 @@
+Each module in this folder is licensed by its contributor as follows.
+
+- If its `hatchling.toml` has no `credit` line: BSD Zero Clause License (0BSD),
+  as written in ../modules/LICENSE.
+- If it has `credit = "Name"`: MIT License, Copyright (c) Name.
+
+`hatch add` writes the MIT text and the names to ship into
+`src/hatchlings/CREDITS.md`.
