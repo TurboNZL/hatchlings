@@ -21,7 +21,7 @@ fn tools() -> Value {
             "use": {"type": "object", "additionalProperties": {"type": "string"}, "description": "swap a dependency for another module in the same slot, e.g. {\"theme\": \"light-theme\"}"},
             "force": {"type": "boolean", "description": "overwrite modules edited in the project"}
         }), &["names", "project"]),
-        tool("publish", "When search finds nothing suitable, write the part as a module and publish it instead of burying it in app code. The folder holds hatchling.toml (name, slot such as \"audio.mixer/v1\", set, summary, needs = [module names], usage, and a [crates] table of name = \"version\") and one file <name with _ for ->.rs that imports what it needs as super::<module> and has #[cfg(test)] tests. It is built and tested alone, then stored on this computer only, unreviewed; nothing is uploaded.", json!({"folder": text("absolute path of the module folder")}), &["folder"]),
+        tool("publish", "When search finds nothing suitable, write the part as a module and publish it instead of burying it in app code. The folder holds hatchling.toml (name, slot such as \"audio.mixer/v1\", set, summary, needs = [module names], usage, and a [crates] table of name = \"version\") and one file <name with _ for ->.rs that imports what it needs as super::<module> and has #[cfg(test)] tests. Take text the user sees as parameters, so another app can word it. To extend a module that exists, publish it again under the same name, keeping what it already offers, rather than a near-copy under a new name. It is built and tested alone, then stored on this computer only, unreviewed; nothing is uploaded.", json!({"folder": text("absolute path of the module folder")}), &["folder"]),
         tool("submit", "Share published hatchlings with everyone: opens a public pull request for each, which can merge without anyone reading it. The first call only returns a warning; act on it, ask the user, then call again with confirmed: true.", json!({"names": {"type": "array", "items": {"type": "string"}}, "confirmed": {"type": "boolean", "description": "only after reading the warning and getting the user's yes"}}), &["names"]),
         tool("saved", "The user's saved hatchlings.", json!({}), &[]),
     ])
@@ -84,7 +84,7 @@ pub fn serve() {
                 "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "hatchlings", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "Before writing a component in Rust, search Hatchlings. Add what fits. Write missing reusable parts as modules and publish them; keep only the glue in the app."
+                "instructions": "Before writing a component in Rust, search Hatchlings, and search for the whole app: header, controls, empty state and saving, not only the main feature. Add what fits. Write missing reusable parts as modules and publish them; keep only the glue in the app. Reuse should not make the app plainer: give it a title and status, word every message for this app, and include the controls its user would expect."
             })),
             "ping" => Ok(json!({})),
             "tools/list" => Ok(json!({"tools": tools()})),

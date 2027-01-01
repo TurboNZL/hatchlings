@@ -51,6 +51,20 @@ pub fn dropped_audio(ctx: &Context) -> Vec<PathBuf> {
     dropped(ctx, AUDIO)
 }
 
+/// The words in the empty state, so each app can say what it is for.
+pub struct Prompt<'a> {
+    pub title: &'a str,
+    /// Shown while files are held over the window.
+    pub release: &'a str,
+    pub hint: &'a str,
+}
+
+impl Default for Prompt<'_> {
+    fn default() -> Self {
+        Prompt { title: "Drop files here", release: "Let go to add", hint: "MP3, M4A, M4B, FLAC, WAV or OGG" }
+    }
+}
+
 #[derive(Default)]
 pub struct DropZone {
     swell: Spring,
@@ -69,7 +83,12 @@ fn blob(centre: Pos2, radius: f32, lobes: f32, depth: f32, turn: f32) -> Vec<Pos
 }
 
 impl DropZone {
+    /// `show_with` with neutral wording.
     pub fn show(&mut self, ui: &mut Ui) {
+        self.show_with(ui, &Prompt::default());
+    }
+
+    pub fn show_with(&mut self, ui: &mut Ui, prompt: &Prompt) {
         let dt = ui.input(|i| i.stable_dt).min(0.1);
         let hovering = ui.input(|i| !i.raw.hovered_files.is_empty());
         let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
@@ -94,9 +113,9 @@ impl DropZone {
         p.add(Shape::mesh(mesh));
         p.add(Shape::closed_line(points, Stroke::new(1.0, theme::SECONDARY_CONTAINER)));
         p.text(c, Align2::CENTER_CENTER, "+", FontId::proportional(56.0), theme::ON_SECONDARY_CONTAINER);
-        let label = if hovering { "Let go to play" } else { "Drop music here" };
+        let label = if hovering { prompt.release } else { prompt.title };
         p.text(c + vec2(0.0, 122.0), Align2::CENTER_CENTER, label, FontId::proportional(22.0), theme::ON_SURFACE);
-        p.text(c + vec2(0.0, 150.0), Align2::CENTER_CENTER, "MP3, M4A, M4B, FLAC, WAV or OGG", FontId::proportional(13.0), theme::ON_SURFACE_VARIANT);
+        p.text(c + vec2(0.0, 150.0), Align2::CENTER_CENTER, prompt.hint, FontId::proportional(13.0), theme::ON_SURFACE_VARIANT);
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(16));
     }
 }
