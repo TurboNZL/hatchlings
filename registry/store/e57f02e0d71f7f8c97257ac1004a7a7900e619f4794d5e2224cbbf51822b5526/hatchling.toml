@@ -1,0 +1,13 @@
+[pins]
+theme = "b57e40d89e649149daf2689a7830a4d1ca6370c2abaf6c3c220193f9a361f7e7"
+
+[manifest]
+name = "app-bar"
+slot = "ui.appbar/v1"
+set = "m3e"
+summary = "App header: large title, a status line under it (counts, what is playing) and your buttons on the right"
+needs = ["theme"]
+usage = 'first thing in the window: app_bar::show(ui, "Soundboard", &format!("{n} sounds"), |ui| { /* buttons, rightmost first */ }); pass "" for no status line'
+
+[manifest.crates]
+eframe = "0.38"
