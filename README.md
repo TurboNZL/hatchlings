@@ -27,6 +27,12 @@ who approve without reading, and test reviews with known answers to catch them.
 `.github/workflows/verify.yml` runs the builds and tests on GitHub and signs the
 result on public repos. It has not been run yet, as this folder is not pushed.
 
+Licences: modules are 0BSD (no credit needed) unless `hatchling.toml` sets
+`credit = "Name"`, which makes that module MIT. `add` then writes
+`src/hatchlings/CREDITS.md`, which the app has to ship. Modules split from other
+people's code will need to keep their original licence; that is not built.
+The platform itself has no licence yet.
+
 The store lives in `~/.local/share/hatchlings` (override with `HATCH_HOME`).
 
 Not built yet: splitting an existing repo into modules, sharing between machines,

@@ -22,6 +22,16 @@ pub struct Manifest {
     pub usage: String,
     #[serde(default)]
     pub crates: BTreeMap<String, String>,
+    /// Who must be credited. Unset means 0BSD (no credit needed), set means MIT.
+    /// Left out when unset so that existing ids do not change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credit: Option<String>,
+}
+
+impl Manifest {
+    pub fn license(&self) -> &'static str {
+        if self.credit.is_some() { "MIT" } else { "0BSD" }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone)]

@@ -8,7 +8,30 @@ use crate::store::{self, Hatchling, Result};
 
 fn line(h: &Hatchling) -> String {
     let touches = if h.touches.is_empty() { "nothing outside itself".into() } else { h.touches.join(", ") };
-    format!("{}  [{} · set {}]\n    {}\n    id {} · {} tests · touches: {}\n", h.manifest.name, h.manifest.slot, h.manifest.set, h.manifest.summary, h.id, h.tests, touches)
+    format!("{}  [{} · set {}]\n    {}\n    id {} · {} tests · {} · touches: {}\n", h.manifest.name, h.manifest.slot, h.manifest.set, h.manifest.summary, h.id, h.tests, licence(h), touches)
+}
+
+fn licence(h: &Hatchling) -> String {
+    match &h.manifest.credit {
+        Some(name) => format!("MIT, credit {name}"),
+        None => h.manifest.license().into(),
+    }
+}
+
+const MIT: &str = "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+";
+
+/// The notices an app has to ship for the modules that ask for credit.
+fn credits(set: &resolve::Set) -> Option<String> {
+    let owed: String = set
+        .values()
+        .filter_map(|h| h.manifest.credit.as_ref().map(|c| format!("- {}: Copyright (c) {c}\n", h.manifest.name)))
+        .collect();
+    (!owed.is_empty()).then(|| format!("# Credits\n\nShip this file with your app. These modules are MIT licensed:\n\n{owed}\n{MIT}"))
 }
 
 /// Every word must appear somewhere; an empty query lists everything.
@@ -102,6 +125,12 @@ pub fn add(names: &[String], uses: &[(String, String)], project: &Path, force: b
         report.push_str(&format!("added {alias} ({} {})\n    {}\n", h.manifest.name, h.id, h.manifest.usage));
     }
     store::write(&dir.join("mod.rs"), &modules)?;
+    if let Some(text) = credits(&set) {
+        store::write(&dir.join("CREDITS.md"), &text)?;
+        report.push_str("Some modules require credit: ship src/hatchlings/CREDITS.md with the app.\n");
+    } else {
+        let _ = fs::remove_file(dir.join("CREDITS.md"));
+    }
     store::write(&project.join("hatch.lock"), &toml::to_string(&locked).map_err(|e| e.to_string())?)?;
 
     for dependency in missing {
