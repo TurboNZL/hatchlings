@@ -15,7 +15,7 @@ const HELP: &str = "hatch — small tested modules for your agent
   hatch add <name> --use theme=<other>  swap in another module for a slot
   hatch publish <dir>...        build, test and store the module in each folder
   hatch sync                    fetch shared modules
-  hatch submit <name>...        propose your modules as a pull request
+  hatch submit <name>...        propose your modules, one pull request each
   hatch save <name>             remember one
   hatch saved                   list what you saved
   hatch mcp                     serve agents over MCP";

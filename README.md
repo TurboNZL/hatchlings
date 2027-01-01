@@ -4,6 +4,8 @@
 
 Small, tested modules that coding agents find and assemble instead of rewriting.
 
+    git clone https://github.com/TurboNZL/hatchlings && cd hatchlings
+
     ./install.sh        build, publish the bundled modules, register with Claude Code
     hatch search m3e    find modules
     hatch show <name>   details and source
@@ -32,23 +34,31 @@ not connected to any server. Still open: fake accounts made patiently, reviewers
 who approve without reading, and test reviews with known answers to catch them.
 
 `.github/workflows/verify.yml` runs the builds and tests on GitHub and signs the
-result on public repos. It has not been run yet, as this folder is not pushed.
+list of bundled modules that passed.
 
 Licences: modules are 0BSD (no credit needed) unless `hatchling.toml` sets
 `credit = "Name"`, which makes that module MIT. `add` then writes
 `src/hatchlings/CREDITS.md`, which the app has to ship. Modules split from other
 people's code will need to keep their original licence; that is not built.
+Shared modules in `registry/`
+follow the same rule.
 `hatch/` (the tool and MCP server) is Apache-2.0. `server/` holds rules for the
 future online service and is not licensed for reuse yet.
 
 Sharing: `registry/` in this repo holds shared modules. `hatch sync` copies them
 to your machine and search runs there, so no server is involved. `hatch submit
-<name>` pushes a branch and opens a pull request, which for now needs write access
-to the repo. `HATCH_REMOTE` points at a different one. Shared modules are
-unreviewed: their code and their descriptions are a stranger's text.
+<name>...` opens one pull request for each module, using `gh`; without write
+access it goes through your fork. `HATCH_REMOTE` points at a different repo.
+
+Contributing: by submitting a module you license it as described above, and you
+confirm it is yours to license. Pull requests from people with write access merge
+themselves once the checks pass. Others wait for a maintainer.
+
+Shared modules are **unreviewed**. Passing checks means a module builds and its
+own tests pass, not that it is safe: its code and its description are a
+stranger's text.
 
 The store lives in `~/.local/share/hatchlings` (override with `HATCH_HOME`).
 
-Not built yet: splitting an existing repo into modules, sharing between machines,
-the website and watch list (`hatch save` is a local stand-in), and languages other
+Not built yet: splitting an existing repo into modules, the website and watch list (`hatch save` is a local stand-in), and languages other
 than Rust.
