@@ -1,0 +1,22 @@
+{
+  "id": "4f9c52938f56b428614b5ce578a6d182d8697c4e4132052ab49b5c63bb8e2255",
+  "manifest": {
+    "name": "window",
+    "slot": "platform.window/v1",
+    "set": "platform",
+    "summary": "eframe window options that make file drag-and-drop work on Linux (uses XWayland)",
+    "needs": [],
+    "usage": "eframe::run_native(title, window::options(title, [420.0, 640.0]), ..). Without this, drops are silently ignored on Wayland.",
+    "crates": {
+      "eframe": "0.38",
+      "winit": "0.30"
+    }
+  },
+  "pins": {},
+  "parent": "8119af54f6da0b1b",
+  "touches": [
+    "environment"
+  ],
+  "tests": 0,
+  "code": "//! winit has no file drag-and-drop on Wayland, so prefer X11 when it is there.\nuse eframe::NativeOptions;\nuse eframe::egui::ViewportBuilder;\n\npub fn options(app_id: &str, size: [f32; 2]) -> NativeOptions {\n    #[allow(unused_mut)]\n    let mut options = NativeOptions {\n        viewport: ViewportBuilder::default()\n            .with_app_id(app_id)\n            .with_inner_size(size)\n            .with_min_inner_size([360.0, 420.0]),\n        ..Default::default()\n    };\n    #[cfg(target_os = \"linux\")]\n    if std::env::var_os(\"DISPLAY\").is_some() {\n        options.event_loop_builder = Some(Box::new(|builder| {\n            use winit::platform::x11::EventLoopBuilderExtX11;\n            builder.with_x11();\n        }));\n    }\n    options\n}\n"
+}

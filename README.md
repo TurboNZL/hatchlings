@@ -40,6 +40,12 @@ people's code will need to keep their original licence; that is not built.
 `hatch/` (the tool and MCP server) is Apache-2.0. `server/` holds rules for the
 future online service and is not licensed for reuse yet.
 
+Sharing: `registry/` in this repo holds shared modules. `hatch sync` copies them
+to your machine and search runs there, so no server is involved. `hatch submit
+<name>` pushes a branch and opens a pull request, which for now needs write access
+to the repo. `HATCH_REMOTE` points at a different one. Shared modules are
+unreviewed: their code and their descriptions are a stranger's text.
+
 The store lives in `~/.local/share/hatchlings` (override with `HATCH_HOME`).
 
 Not built yet: splitting an existing repo into modules, sharing between machines,

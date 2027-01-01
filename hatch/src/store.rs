@@ -71,7 +71,7 @@ pub fn read(path: &Path) -> Result<String> {
     io(fs::read_to_string(path), path)
 }
 
-fn safe_name(name: &str) -> Result<()> {
+pub fn safe_name(name: &str) -> Result<()> {
     let ok = !name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
     if ok { Ok(()) } else { Err(format!("bad hatchling name {name:?}")) }
 }
@@ -89,6 +89,10 @@ fn identify(manifest: &Manifest, pins: &BTreeMap<String, String>, parent: &Optio
 /// Refuses a module whose contents do not match the id it was asked for by, so
 /// it does not matter who served the file.
 fn checked(mut h: Hatchling, id: &str) -> Result<Hatchling> {
+    validate(&h.manifest)?;
+    for name in h.pins.keys() {
+        safe_name(name)?;
+    }
     let matches = if id.len() == SHORT {
         // Made before ids were full length; only ever in a local store.
         let bytes = serde_json::to_vec(&(&h.manifest, &h.pins, &h.code)).map_err(|e| e.to_string())?;
@@ -103,6 +107,30 @@ fn checked(mut h: Hatchling, id: &str) -> Result<Hatchling> {
     h.touches = touches(&h.code);
     h.tests = h.code.matches("#[test]").count();
     Ok(h)
+}
+
+/// Names end up in file paths and crate entries in cargo's arguments, and both
+/// can come from strangers.
+fn validate(m: &Manifest) -> Result<()> {
+    safe_name(&m.name)?;
+    for name in &m.needs {
+        safe_name(name)?;
+    }
+    for (name, version) in &m.crates {
+        let word = |s: &str, extra: &str| s.starts_with(|c: char| c.is_ascii_alphanumeric()) && s.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(c));
+        if !word(name, "-_") || !word(version, ".-+") {
+            return Err(format!("bad dependency {name:?} = {version:?}"));
+        }
+    }
+    Ok(())
+}
+
+/// A module file from somewhere else, accepted only with its full id.
+pub fn parse(json: &str, id: &str) -> Result<Hatchling> {
+    if id.len() != 64 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(format!("{id} is not a full id"));
+    }
+    checked(serde_json::from_str(json).map_err(|e| e.to_string())?, id)
 }
 
 pub fn get_id(id: &str) -> Result<Hatchling> {
@@ -125,7 +153,6 @@ pub fn get_id(id: &str) -> Result<Hatchling> {
     }
     let full = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let h: Hatchling = serde_json::from_str(&read(&file)?).map_err(|e| e.to_string())?;
-    safe_name(&h.manifest.name)?;
     checked(h, &full)
 }
 
@@ -202,7 +229,7 @@ pub fn normalised(code: &str) -> String {
 /// Publishes the module in `dir` (hatchling.toml + <name>.rs).
 pub fn publish(dir: &Path) -> Result<Hatchling> {
     let manifest: Manifest = toml::from_str(&read(&dir.join("hatchling.toml"))?).map_err(|e| e.to_string())?;
-    safe_name(&manifest.name)?;
+    validate(&manifest)?;
     let code = read(&dir.join(format!("{}.rs", manifest.name.replace('-', "_"))))?;
     if let Some(twin) = all()?.iter().find(|h| h.manifest.name != manifest.name && normalised(&h.code) == normalised(&code)) {
         return Err(format!("{} is the same code as {} ({}); use that one", manifest.name, twin.manifest.name, twin.id));
@@ -252,5 +279,15 @@ mod tests {
         assert_eq!(checked(h.clone(), &id).unwrap().tests, 0);
         h.code.push(' ');
         assert!(checked(h, &id).is_err());
+    }
+
+    #[test]
+    fn hostile_names_are_refused() {
+        let base = "slot='s'\nset='t'\nsummary='x'\nneeds=[]\nusage='u'\n";
+        let bad = |extra: &str| validate(&toml::from_str(&format!("{base}{extra}")).unwrap()).is_err();
+        assert!(bad("name='../x'"));
+        assert!(bad("name='a'\n[crates]\n\"--git\" = \"1\""));
+        assert!(bad("name='a'\n[crates]\nserde = \"1 --path /\""));
+        assert!(!bad("name='a'\n[crates]\nserde = \"1.0\""));
     }
 }

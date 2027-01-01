@@ -1,0 +1,17 @@
+{
+  "id": "382580f8e652887fcc0daaddeb0c13d04abae88c3658484b917a19fb30997901",
+  "manifest": {
+    "name": "queue",
+    "slot": "audio.queue/v1",
+    "set": "audio",
+    "summary": "Play queue: add files, next, previous, select (no audio, no UI)",
+    "needs": [],
+    "usage": "let mut q = Queue::default(); if let Some(path) = q.add(files) { player.load(&path) } ; q.next() / q.previous() / q.select(i) return the path to load",
+    "crates": {}
+  },
+  "pins": {},
+  "parent": "1dc865fca60f7a69",
+  "touches": [],
+  "tests": 1,
+  "code": "use std::path::PathBuf;\n\n#[derive(Default)]\npub struct Queue {\n    tracks: Vec<PathBuf>,\n    index: Option<usize>,\n}\n\nimpl Queue {\n    pub fn tracks(&self) -> &[PathBuf] {\n        &self.tracks\n    }\n\n    pub fn index(&self) -> Option<usize> {\n        self.index\n    }\n\n    pub fn current(&self) -> Option<&PathBuf> {\n        self.index.map(|i| &self.tracks[i])\n    }\n\n    /// Appends files. Returns the track to start if nothing was selected yet.\n    pub fn add(&mut self, files: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {\n        self.tracks.extend(files);\n        match self.index {\n            None => self.select(0),\n            Some(_) => None,\n        }\n    }\n\n    pub fn select(&mut self, i: usize) -> Option<PathBuf> {\n        let path = self.tracks.get(i)?.clone();\n        self.index = Some(i);\n        Some(path)\n    }\n\n    /// `None` at the end of the queue.\n    pub fn next(&mut self) -> Option<PathBuf> {\n        self.select(self.index? + 1)\n    }\n\n    /// Stays on the first track rather than wrapping.\n    pub fn previous(&mut self) -> Option<PathBuf> {\n        self.select(self.index?.saturating_sub(1))\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn walks_the_queue() {\n        let mut q = Queue::default();\n        assert_eq!(q.next(), None);\n        assert_eq!(q.add([\"a\".into(), \"b\".into()]), Some(\"a\".into()));\n        assert_eq!(q.add([\"c\".into()]), None);\n        assert_eq!(q.previous(), Some(\"a\".into()));\n        assert_eq!(q.next(), Some(\"b\".into()));\n        assert_eq!(q.next(), Some(\"c\".into()));\n        assert_eq!(q.next(), None);\n        assert_eq!(q.index(), Some(2));\n    }\n}\n"
+}

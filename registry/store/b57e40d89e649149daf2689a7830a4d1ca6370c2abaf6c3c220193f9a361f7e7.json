@@ -1,0 +1,19 @@
+{
+  "id": "b57e40d89e649149daf2689a7830a4d1ca6370c2abaf6c3c220193f9a361f7e7",
+  "manifest": {
+    "name": "theme",
+    "slot": "ui.theme/v1",
+    "set": "m3e",
+    "summary": "Material 3 Expressive dark colour roles, shape scale and egui setup",
+    "needs": [],
+    "usage": "theme::apply(ctx) once at startup; read colours as theme::PRIMARY etc.",
+    "crates": {
+      "eframe": "0.38"
+    }
+  },
+  "pins": {},
+  "parent": "2941c4d45952b03b",
+  "touches": [],
+  "tests": 0,
+  "code": "//! M3 Expressive dark scheme. Every UI hatchling reads colours from here,\n//! so swapping this one module recolours the whole set.\nuse eframe::egui::{Color32, Context, Visuals};\n\npub const SURFACE: Color32 = Color32::from_rgb(0x12, 0x13, 0x18);\npub const SURFACE_CONTAINER: Color32 = Color32::from_rgb(0x1E, 0x1F, 0x25);\npub const SURFACE_HIGH: Color32 = Color32::from_rgb(0x29, 0x2A, 0x2F);\npub const ON_SURFACE: Color32 = Color32::from_rgb(0xE3, 0xE2, 0xE9);\npub const ON_SURFACE_VARIANT: Color32 = Color32::from_rgb(0xC5, 0xC6, 0xD0);\npub const PRIMARY: Color32 = Color32::from_rgb(0xAF, 0xC6, 0xFF);\npub const ON_PRIMARY: Color32 = Color32::from_rgb(0x0F, 0x2F, 0x60);\npub const SECONDARY_CONTAINER: Color32 = Color32::from_rgb(0x3E, 0x47, 0x59);\npub const ON_SECONDARY_CONTAINER: Color32 = Color32::from_rgb(0xDA, 0xE2, 0xF9);\n\n/// Corner radius scale, in points.\npub const SHAPE_SMALL: f32 = 8.0;\npub const SHAPE_LARGE: f32 = 16.0;\npub const SHAPE_EXTRA_LARGE: f32 = 28.0;\n\npub fn apply(ctx: &Context) {\n    let mut v = Visuals::dark();\n    v.panel_fill = SURFACE;\n    v.window_fill = SURFACE;\n    v.override_text_color = Some(ON_SURFACE);\n    ctx.set_visuals(v);\n}\n"
+}

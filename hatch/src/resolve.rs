@@ -18,7 +18,7 @@ pub fn module(alias: &str) -> String {
 }
 
 /// Whether `newer` was published on top of `older`.
-fn descends(newer: &str, older: &str) -> bool {
+pub fn descends(newer: &str, older: &str) -> bool {
     let mut at = store::get_id(newer).ok().and_then(|h| h.parent);
     for _ in 0..1000 {
         match at {

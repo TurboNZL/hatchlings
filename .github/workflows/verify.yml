@@ -2,26 +2,48 @@ name: verify
 on:
   push:
   pull_request:
+# Building a submitted module can run a stranger's code, so that job can only
+# read. Signing happens afterwards, in a job that builds nothing.
 permissions:
   contents: read
-  id-token: write
-  attestations: write
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Shared modules are never changed or removed
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: test -z "$(git diff --name-only --diff-filter=MDR "$BASE" HEAD -- registry/store)"
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libxkbcommon-dev libwayland-dev
       - run: cargo test --release --manifest-path hatch/Cargo.toml
       - run: cargo test --release --manifest-path server/Cargo.toml
+      - run: cargo build --release --manifest-path hatch/Cargo.toml
       - name: Build and test every module on its own
         run: |
-          export HATCH_HOME="$RUNNER_TEMP/hatchlings"
-          cargo build --release --manifest-path hatch/Cargo.toml
           cd modules
-          ../hatch/target/release/hatch publish theme spring icons button-group wavy-progress drop-zone track-list queue audio-player window | tee ../verified.txt
-      - name: Sign what was verified
-        if: github.event_name == 'push' && !github.event.repository.private
-        uses: actions/attest-build-provenance@v4
+          HATCH_HOME="$RUNNER_TEMP/local" ../hatch/target/release/hatch publish theme spring icons button-group wavy-progress drop-zone track-list queue audio-player window | tee ../verified.txt
+      - name: Check the shared registry
+        run: HATCH_HOME="$RUNNER_TEMP/shared" hatch/target/release/hatch verify registry
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified
+          path: verified.txt
+  sign:
+    needs: verify
+    if: github.event_name == 'push' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: verified.txt

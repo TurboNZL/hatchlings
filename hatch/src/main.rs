@@ -1,5 +1,6 @@
 mod commands;
 mod mcp;
+mod remote;
 mod resolve;
 mod store;
 
@@ -13,6 +14,8 @@ const HELP: &str = "hatch — small tested modules for your agent
   hatch add <name>... [--force] add to the cargo project in this folder
   hatch add <name> --use theme=<other>  swap in another module for a slot
   hatch publish <dir>...        build, test and store the module in each folder
+  hatch sync                    fetch shared modules
+  hatch submit <name>...        propose your modules as a pull request
   hatch save <name>             remember one
   hatch saved                   list what you saved
   hatch mcp                     serve agents over MCP";
@@ -39,6 +42,13 @@ fn run(args: &[String]) -> store::Result<String> {
                 return Err("add what?".into());
             }
             commands::add(&names, &uses, Path::new("."), force)
+        }
+        Some("sync") => remote::sync(),
+        Some("submit") if !rest.is_empty() => remote::submit(rest),
+        Some("verify") => remote::verify(Path::new(rest.first().ok_or("verify which registry folder?")?)),
+        Some("export") if rest.len() > 1 => {
+            let written = remote::export(&rest[1..], Path::new(&rest[0]))?;
+            Ok(format!("wrote {} modules", written.len()))
         }
         Some("publish") => {
             let mut report = String::new();
