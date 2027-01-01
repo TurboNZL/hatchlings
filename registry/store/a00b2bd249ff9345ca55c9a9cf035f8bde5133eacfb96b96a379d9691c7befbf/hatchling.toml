@@ -1,0 +1,21 @@
+parent = "79d996d035b1f41a"
+
+[pins]
+icons = "ab2a6209979d37ef69c9c081e15593fdcb00c7fcf2a32a17ab3f53ff53b55088"
+spring = "9a49846c834461260d43570dbd0f28e1a7079dc8aa5be2e2454de7436a924604"
+theme = "b57e40d89e649149daf2689a7830a4d1ca6370c2abaf6c3c220193f9a361f7e7"
+
+[manifest]
+name = "button-group"
+slot = "ui.transport/v1"
+set = "m3e"
+summary = "Previous / play-pause / next group, or any number of your own buttons: pressed button widens and neighbours give way, shapes morph"
+needs = [
+    "theme",
+    "spring",
+    "icons",
+]
+usage = 'keep a Transport::default() in your app; match transport.show(ui, playing, NEIGHBOUR_MATCH) { Some(Action::PlayPause) => .. }; for extra buttons (skip 30s) use ButtonGroup::show(ui, &[Button { face: Face::Text("-30"), width: 64.0, radius: 16.0, primary: false }, ..], NEIGHBOUR_FOLD) -> Option<index>'
+
+[manifest.crates]
+eframe = "0.38"

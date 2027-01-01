@@ -1,0 +1,14 @@
+parent = "91782012188d5b2a"
+
+[pins]
+
+[manifest]
+name = "icons"
+slot = "ui.icons/v1"
+set = "m3e"
+summary = "Painted play, pause, next and previous icons (no icon font needed)"
+needs = []
+usage = "icons::draw(painter, Icon::Play, centre, size, colour)"
+
+[manifest.crates]
+eframe = "0.38"

@@ -65,7 +65,7 @@ pub fn resolve(fixed: Set, preferred: Set) -> Result<Set> {
         return Ok(set);
     }
     let failure = match check(&set) {
-        Ok(()) => return Ok(set),
+        Ok(_) => return Ok(set),
         Err(e) => e,
     };
     for (alias, id) in &disputed {
@@ -114,7 +114,7 @@ pub fn crates(set: &Set) -> Result<BTreeMap<String, String>> {
 
 /// Builds and tests the whole set in a scratch crate holding only the declared
 /// dependencies, so a missing one fails here and not in someone's app.
-pub fn check(set: &Set) -> Result<()> {
+pub fn check(set: &Set) -> Result<String> {
     let mut toml = String::from("[package]\nname = \"verify\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[workspace]\n[dependencies]\n");
     for (name, version) in crates(set)? {
         toml.push_str(&format!("{name:?} = {version:?}\n"));
@@ -142,12 +142,24 @@ pub fn check(set: &Set) -> Result<()> {
     if !out.status.success() {
         return Err(format!("build or tests failed:\n{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)));
     }
-    Ok(())
+    Ok(String::from_utf8_lossy(&out.stderr).into_owned())
+}
+
+/// The compiler warnings that point into one module's own file.
+pub fn warnings(log: &str, alias: &str) -> String {
+    let here = format!("--> src/{}.rs:", module(alias));
+    log.split("\n\n").filter(|block| block.trim_start().starts_with("warning") && block.contains(&here)).collect::<Vec<_>>().join("\n\n")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_modules_own_warnings() {
+        let log = "warning: old\n  --> src/pad_grid.rs:3:1\n\nwarning: theirs\n  --> src/theme.rs:1:1\n\nwarning: 2 warnings";
+        assert_eq!(warnings(log, "pad-grid"), "warning: old\n  --> src/pad_grid.rs:3:1");
+    }
 
     #[test]
     fn version_compatibility() {

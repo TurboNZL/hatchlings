@@ -1,0 +1,13 @@
+parent = "39e36f210a315797"
+
+[pins]
+
+[manifest]
+name = "spring"
+slot = "motion.spring/v1"
+set = "m3e"
+summary = "Damped spring animation with the M3 Expressive motion presets"
+needs = []
+usage = "let mut s = Spring::at(0.0); each frame: let v = s.step(target, FAST_SPATIAL, dt); repaint while !s.settled(target)"
+
+[manifest.crates]

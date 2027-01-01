@@ -1,0 +1,19 @@
+parent = "13b8cc0d475c37d7"
+
+[pins]
+spring = "9a49846c834461260d43570dbd0f28e1a7079dc8aa5be2e2454de7436a924604"
+theme = "b57e40d89e649149daf2689a7830a4d1ca6370c2abaf6c3c220193f9a361f7e7"
+
+[manifest]
+name = "drop-zone"
+slot = "ui.dropzone/v1"
+set = "m3e"
+summary = "File drag-and-drop: a morphing M3E shape empty state, plus dropped audio (or any chosen type) in natural chapter order"
+needs = [
+    "theme",
+    "spring",
+]
+usage = 'let files = drop_zone::dropped_audio(ctx); or drop_zone::dropped(ctx, &["m3u"]) for other types; when the queue is empty: zone.show(ui) fills the remaining space'
+
+[manifest.crates]
+eframe = "0.38"

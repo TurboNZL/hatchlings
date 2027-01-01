@@ -1,13 +1,16 @@
-//! Sharing through a git repository. Its `registry/` folder has the same layout
-//! as the local store, so there is no server: `sync` copies it here and search
+//! Sharing through a git repository. Each module in its `registry/` folder is a
+//! plain `.rs` file beside a `hatchling.toml`, so people can review it. There is
+//! no server: `sync` copies it here and search
 //! runs on this machine, and `submit` proposes new modules as a pull request.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 
+use serde::{Deserialize, Serialize};
+
 use crate::resolve;
-use crate::store::{self, Hatchling, Result};
+use crate::store::{self, Hatchling, Manifest, Result};
 
 const DEFAULT: &str = "https://github.com/TurboNZL/hatchlings.git";
 
@@ -35,17 +38,43 @@ fn entries(dir: &Path) -> Vec<PathBuf> {
     all
 }
 
+/// What sits beside the code. `touches` and `tests` are worked out on loading,
+/// so they are not stored where someone could claim otherwise.
+#[derive(Serialize, Deserialize)]
+struct Record {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent: Option<String>,
+    pins: BTreeMap<String, String>,
+    manifest: Manifest,
+}
+
+fn read_module(folder: &Path, id: &str) -> Result<Hatchling> {
+    let record: Record = toml::from_str(&store::read(&folder.join("hatchling.toml"))?).map_err(|e| format!("{id}: {e}"))?;
+    store::safe_name(&record.manifest.name)?;
+    let code = store::read(&folder.join(format!("{}.rs", resolve::module(&record.manifest.name))))?;
+    let Record { parent, pins, manifest } = record;
+    let h = Hatchling { id: id.into(), manifest, pins, parent, touches: Vec::new(), tests: 0, code };
+    // The same check as for any file from elsewhere: contents must match the id.
+    store::parse(&serde_json::to_string(&h).map_err(|e| e.to_string())?, id)
+}
+
+fn write_module(folder: &Path, h: &Hatchling) -> Result<()> {
+    let record = Record { parent: h.parent.clone(), pins: h.pins.clone(), manifest: h.manifest.clone() };
+    store::write(&folder.join("hatchling.toml"), &toml::to_string_pretty(&record).map_err(|e| e.to_string())?)?;
+    store::write(&folder.join(format!("{}.rs", h.module())), &h.code)
+}
+
 /// Brings a registry folder into the local store. Returns how many modules are
 /// new, and the names where local work was kept instead.
 pub fn import(registry: &Path) -> Result<(usize, Vec<String>)> {
     let mut added = 0;
-    for file in entries(&registry.join("store")) {
-        let id = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        // Check every file before it gets anywhere near the store.
-        let h = store::parse(&store::read(&file)?, &id)?;
+    for folder in entries(&registry.join("store")) {
+        let id = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        // Check every module before it gets anywhere near the store.
+        let h = read_module(&folder, &id)?;
         let to = store::home().join("store").join(format!("{}.json", h.id));
         if !to.exists() {
-            store::write(&to, &store::read(&file)?)?;
+            store::write(&to, &serde_json::to_string_pretty(&h).map_err(|e| e.to_string())?)?;
             added += 1;
         }
     }
@@ -93,11 +122,11 @@ pub fn export(names: &[String], registry: &Path) -> Result<Vec<Hatchling>> {
         if heads.contains(&h.id) {
             store::write(&registry.join("names").join(&h.manifest.name), &h.id)?;
         }
-        let file = registry.join("store").join(format!("{}.json", h.id));
-        if file.exists() {
+        let folder = registry.join("store").join(&h.id);
+        if folder.exists() {
             continue;
         }
-        store::write(&file, &store::read(&store::home().join("store").join(format!("{}.json", h.id)))?)?;
+        write_module(&folder, &h)?;
         for id in h.pins.values() {
             queue.push(store::get_id(id)?);
         }
@@ -119,8 +148,13 @@ pub fn submit(names: &[String]) -> Result<String> {
     run("git", &["add", "registry"], &dir)?;
     run("git", &["commit", "--quiet", "-m", &title], &dir)?;
     run("git", &["push", "--quiet", "origin", &branch], &dir)?;
-    let body = "Submitted with `hatch submit`. Not reviewed.";
-    match run("gh", &["pr", "create", "--head", &branch, "--title", &title, "--body", body], &dir) {
+    let mut body = String::from("Submitted with `hatch submit`. Not reviewed.\n");
+    for h in &written {
+        let touches = if h.touches.is_empty() { "nothing outside itself".into() } else { h.touches.join(", ") };
+        let code = format!("registry/store/{}/{}.rs", h.id, h.module());
+        body.push_str(&format!("\n### {}\n{}\n\n- Code: `{code}`\n- Touches: {touches}\n- Tests: {}\n- Licence: {}\n", h.manifest.name, h.manifest.summary, h.tests, h.manifest.license()));
+    }
+    match run("gh", &["pr", "create", "--head", &branch, "--title", &title, "--body", &body], &dir) {
         Ok(url) => Ok(format!("opened {url}")),
         Err(e) => Ok(format!("pushed branch {branch}, but no pull request was opened: {e}")),
     }

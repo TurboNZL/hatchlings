@@ -46,6 +46,13 @@ pub struct Hatchling {
     pub code: String,
 }
 
+impl Hatchling {
+    /// The Rust module name.
+    pub fn module(&self) -> String {
+        self.manifest.name.replace('-', "_")
+    }
+}
+
 pub fn home() -> PathBuf {
     env::var_os("HATCH_HOME").map(PathBuf::from).unwrap_or_else(|| {
         Path::new(&env::var_os("HOME").unwrap_or_default()).join(".local/share/hatchlings")
@@ -257,7 +264,11 @@ pub fn publish(dir: &Path) -> Result<Hatchling> {
     let h = Hatchling { id: id.clone(), touches: touches(&code), tests: code.matches("#[test]").count(), parent: previous, manifest, pins, code };
     let mut set = resolve(BTreeMap::new(), roots)?;
     set.insert(h.manifest.name.clone(), h.clone());
-    crate::resolve::check(&set)?;
+    let warnings = crate::resolve::warnings(&crate::resolve::check(&set)?, &h.manifest.name);
+    // Refused rather than stored, so fixing them does not leave two versions.
+    if !warnings.is_empty() {
+        return Err(format!("{} was not published; fix these warnings first:\n{warnings}", h.manifest.name));
+    }
     let stored = home().join("store").join(format!("{id}.json"));
     if !stored.exists() {
         write(&stored, &serde_json::to_string_pretty(&h).map_err(|e| e.to_string())?)?;
