@@ -233,8 +233,22 @@ pub fn normalised(code: &str) -> String {
         .collect()
 }
 
-/// Publishes the module in `dir` (hatchling.toml + <name>.rs).
-pub fn publish(dir: &Path) -> Result<Hatchling> {
+/// Whether this is a version `newest` grew out of, ignoring pins.
+fn superseded(newest: &Hatchling, manifest: &Manifest, code: &str) -> bool {
+    let wanted = serde_json::to_value((manifest, code)).ok();
+    let mut next = newest.parent.clone();
+    while let Some(h) = next.and_then(|id| get_id(&id).ok()) {
+        if serde_json::to_value((&h.manifest, &h.code)).ok() == wanted {
+            return true;
+        }
+        next = h.parent;
+    }
+    false
+}
+
+/// Publishes the module in `dir` (hatchling.toml + <name>.rs). An update that
+/// takes away something the last version offered needs `breaking`.
+pub fn publish(dir: &Path, breaking: bool) -> Result<Hatchling> {
     let manifest: Manifest = toml::from_str(&read(&dir.join("hatchling.toml"))?).map_err(|e| e.to_string())?;
     validate(&manifest)?;
     let code = read(&dir.join(format!("{}.rs", manifest.name.replace('-', "_"))))?;
@@ -258,6 +272,18 @@ pub fn publish(dir: &Path) -> Result<Hatchling> {
         let same = serde_json::to_value((&old.manifest, &old.pins, &old.code)).ok() == serde_json::to_value((&manifest, &pins, &code)).ok();
         if same && old.id.len() > SHORT {
             return Ok(old);
+        }
+        let lost = if breaking { Vec::new() } else { crate::api::lost(&old.code, &code)? };
+        if !lost.is_empty() {
+            // Installing an older copy again must not undo a newer one.
+            if superseded(&old, &manifest, &code) {
+                return Ok(old);
+            }
+            return Err(format!(
+                "{} was not published: apps using the current version would break.\n{}\nKeep these as they were and add new things beside them. Only if the user wants them gone, publish with breaking set (--breaking).",
+                manifest.name,
+                lost.join("\n")
+            ));
         }
     }
     let id = identify(&manifest, &pins, &previous, &code)?;

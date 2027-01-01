@@ -23,7 +23,9 @@ local only; nothing is uploaded until `submit`.
 A module is a folder in `modules/`: `hatchling.toml` and one Rust file. Its id is
 a hash of its manifest, code, parent and pinned dependencies,
 rechecked every time it is loaded. Publishing a change makes a
-new id that records the old one as its parent; nothing is overwritten. The
+new id that records the old one as its parent; nothing is overwritten. An update that
+removes or changes something public is refused, so apps built on the last
+version keep working; `hatch publish --breaking` allows it when you mean it. The
 "touches" line comes from a text scan of the source and is not a sandbox.
 
 Dependencies: a module's pins record what it was tested with. If two modules
