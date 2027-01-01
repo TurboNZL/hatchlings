@@ -76,15 +76,60 @@ fn safe_name(name: &str) -> Result<()> {
     if ok { Ok(()) } else { Err(format!("bad hatchling name {name:?}")) }
 }
 
-pub fn get_id(id: &str) -> Result<Hatchling> {
-    if id.is_empty() || !id.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err(format!("bad id {id:?}"));
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The id covers everything that cannot be worked out again from the code.
+fn identify(manifest: &Manifest, pins: &BTreeMap<String, String>, parent: &Option<String>, code: &str) -> Result<String> {
+    let bytes = serde_json::to_vec(&(manifest, pins, parent, code)).map_err(|e| e.to_string())?;
+    Ok(hex(&Sha256::digest(bytes)))
+}
+
+/// Refuses a module whose contents do not match the id it was asked for by, so
+/// it does not matter who served the file.
+fn checked(mut h: Hatchling, id: &str) -> Result<Hatchling> {
+    let matches = if id.len() == SHORT {
+        // Made before ids were full length; only ever in a local store.
+        let bytes = serde_json::to_vec(&(&h.manifest, &h.pins, &h.code)).map_err(|e| e.to_string())?;
+        hex(&Sha256::digest(bytes)).starts_with(id)
+    } else {
+        identify(&h.manifest, &h.pins, &h.parent, &h.code)? == id
+    };
+    if !matches || h.id != id {
+        return Err(format!("{id} has been altered: its contents do not match its id"));
     }
-    let h: Hatchling = serde_json::from_str(&read(&home().join("store").join(format!("{id}.json")))?)
-        .map_err(|e| e.to_string())?;
-    safe_name(&h.manifest.name)?;
+    // Never take these on trust.
+    h.touches = touches(&h.code);
+    h.tests = h.code.matches("#[test]").count();
     Ok(h)
 }
+
+pub fn get_id(id: &str) -> Result<Hatchling> {
+    if id.len() < SHORT || !id.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(format!("bad id {id:?}"));
+    }
+    let store = home().join("store");
+    let mut file = store.join(format!("{id}.json"));
+    // A shortened id, as search shows it, is fine if only one module has it.
+    if !file.exists() {
+        let found: Vec<PathBuf> = io(fs::read_dir(&store), &store)?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(id)))
+            .collect();
+        match found.as_slice() {
+            [only] => file = only.clone(),
+            _ => return Err(format!("no single module has the id {id}")),
+        }
+    }
+    let full = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let h: Hatchling = serde_json::from_str(&read(&file)?).map_err(|e| e.to_string())?;
+    safe_name(&h.manifest.name)?;
+    checked(h, &full)
+}
+
+const SHORT: usize = 16;
 
 /// Newest hatchling by name, or an exact one by id.
 pub fn get(reference: &str) -> Result<Hatchling> {
@@ -170,15 +215,18 @@ pub fn publish(dir: &Path) -> Result<Hatchling> {
         roots.insert(n.clone(), h);
     }
 
-    let mut hash = Sha256::new();
-    hash.update(serde_json::to_vec(&(&manifest, &pins, &code)).map_err(|e| e.to_string())?);
-    let id: String = hash.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect();
-
     let pointer = home().join("names").join(&manifest.name);
     let previous = fs::read_to_string(&pointer).ok().map(|s| s.trim().to_string());
-    if previous.as_deref() == Some(id.as_str()) {
-        return get_id(&id);
+    if let Some(old) = previous.as_deref().and_then(|id| get_id(id).ok()) {
+        if old.manifest.slot != manifest.slot {
+            return Err(format!("{} already fills {}; use a new name for {}", manifest.name, old.manifest.slot, manifest.slot));
+        }
+        let same = serde_json::to_value((&old.manifest, &old.pins, &old.code)).ok() == serde_json::to_value((&manifest, &pins, &code)).ok();
+        if same && old.id.len() > SHORT {
+            return Ok(old);
+        }
     }
+    let id = identify(&manifest, &pins, &previous, &code)?;
     let h = Hatchling { id: id.clone(), touches: touches(&code), tests: code.matches("#[test]").count(), parent: previous, manifest, pins, code };
     let mut set = resolve(BTreeMap::new(), roots)?;
     set.insert(h.manifest.name.clone(), h.clone());
@@ -189,4 +237,20 @@ pub fn publish(dir: &Path) -> Result<Hatchling> {
     }
     write(&pointer, &id)?;
     Ok(h)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn altered_contents_are_refused() {
+        let manifest: Manifest = toml::from_str("name='a'\nslot='s'\nset='t'\nsummary='x'\nneeds=[]\nusage='u'").unwrap();
+        let pins = BTreeMap::new();
+        let id = identify(&manifest, &pins, &None, "fn a() {}").unwrap();
+        let mut h = Hatchling { id: id.clone(), manifest, pins, parent: None, touches: vec![], tests: 9, code: "fn a() {}".into() };
+        assert_eq!(checked(h.clone(), &id).unwrap().tests, 0);
+        h.code.push(' ');
+        assert!(checked(h, &id).is_err());
+    }
 }

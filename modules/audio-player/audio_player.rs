@@ -64,10 +64,58 @@ impl Player {
         }
     }
 
+    /// Jumps to `to`, kept inside the track. Errors if the file cannot seek.
+    pub fn seek_to(&mut self, to: Duration) -> Result<(), String> {
+        let sink = self.sink.as_ref().ok_or("nothing is loaded")?;
+        if sink.empty() {
+            return Err("the track has ended; load it again".into());
+        }
+        sink.try_seek(clamp(to, self.duration)).map_err(|e| e.to_string())
+    }
+
+    /// Skips forwards, or backwards when `seconds` is negative.
+    pub fn seek_by(&mut self, seconds: i64) -> Result<(), String> {
+        let to = offset(self.position(), seconds);
+        self.seek_to(to)
+    }
+
     pub fn seek_fraction(&mut self, f: f32) {
         if let (Some(s), Some(d)) = (&self.sink, self.duration) {
             // Some files cannot seek; carrying on is the right response.
             let _ = s.try_seek(d.mul_f32(f.clamp(0.0, 0.99)));
         }
+    }
+}
+
+fn offset(from: Duration, seconds: i64) -> Duration {
+    let by = Duration::from_secs(seconds.unsigned_abs());
+    if seconds < 0 { from.saturating_sub(by) } else { from.saturating_add(by) }
+}
+
+/// Stops just short of the end, so a long skip does not fail.
+fn clamp(to: Duration, length: Option<Duration>) -> Duration {
+    match length {
+        Some(d) => to.min(d.saturating_sub(Duration::from_millis(200))),
+        None => to,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const S: fn(u64) -> Duration = Duration::from_secs;
+
+    #[test]
+    fn skipping_back_stops_at_the_start() {
+        assert_eq!(offset(S(10), -30), S(0));
+        assert_eq!(offset(S(40), -30), S(10));
+        assert_eq!(offset(S(40), 30), S(70));
+    }
+
+    #[test]
+    fn skipping_past_the_end_stays_inside() {
+        assert_eq!(clamp(S(90), Some(S(60))), Duration::from_millis(59_800));
+        assert_eq!(clamp(S(90), None), S(90));
     }
 }

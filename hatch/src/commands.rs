@@ -6,9 +6,14 @@ use std::path::Path;
 use crate::resolve;
 use crate::store::{self, Hatchling, Result};
 
+/// Enough of an id to read and to look up; the full one is in hatch.lock.
+pub fn short(id: &str) -> &str {
+    id.get(..16).unwrap_or(id)
+}
+
 fn line(h: &Hatchling) -> String {
     let touches = if h.touches.is_empty() { "nothing outside itself".into() } else { h.touches.join(", ") };
-    format!("{}  [{} · set {}]\n    {}\n    id {} · {} tests · {} · touches: {}\n", h.manifest.name, h.manifest.slot, h.manifest.set, h.manifest.summary, h.id, h.tests, licence(h), touches)
+    format!("{}  [{} · set {}]\n    {}\n    id {} · {} tests · {} · touches: {}\n", h.manifest.name, h.manifest.slot, h.manifest.set, h.manifest.summary, short(&h.id), h.tests, licence(h), touches)
 }
 
 fn licence(h: &Hatchling) -> String {
@@ -49,9 +54,17 @@ pub fn search(query: &str) -> Result<String> {
     Ok(if found.is_empty() { format!("nothing matches {query:?}; search with fewer words") } else { found })
 }
 
-pub fn show(name: &str) -> Result<String> {
+pub fn show(names: &[String]) -> Result<String> {
+    if names.is_empty() {
+        return Err("show what?".into());
+    }
+    let all: Result<Vec<String>> = names.iter().map(|n| show_one(n)).collect();
+    Ok(all?.join("\n"))
+}
+
+fn show_one(name: &str) -> Result<String> {
     let h = store::get(name)?;
-    let needs = h.pins.iter().map(|(n, id)| format!("{n}@{id}")).collect::<Vec<_>>().join(", ");
+    let needs = h.pins.iter().map(|(n, id)| format!("{n}@{}", short(id))).collect::<Vec<_>>().join(", ");
     Ok(format!("{}    needs: {}\n    usage: {}\n\n{}", line(&h), if needs.is_empty() { "nothing" } else { &needs }, h.manifest.usage, h.code))
 }
 
@@ -122,7 +135,7 @@ pub fn add(names: &[String], uses: &[(String, String)], project: &Path, force: b
         store::write(&path(alias), &h.code)?;
         modules.push_str(&format!("pub mod {};\n", resolve::module(alias)));
         locked.insert(alias.clone(), h.id.clone());
-        report.push_str(&format!("added {alias} ({} {})\n    {}\n", h.manifest.name, h.id, h.manifest.usage));
+        report.push_str(&format!("added {alias} ({} {})\n    {}\n", h.manifest.name, short(&h.id), h.manifest.usage));
     }
     store::write(&dir.join("mod.rs"), &modules)?;
     if let Some(text) = credits(&set) {

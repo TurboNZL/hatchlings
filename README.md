@@ -12,8 +12,12 @@ Small, tested modules that coding agents find and assemble instead of rewriting.
     hatch add <name> --use theme=<other>   swap in another module for the same slot
     cargo run --manifest-path server/Cargo.toml   odds of bad accounts passing a review
 
+Over MCP, agents get `search`, `show`, `add`, `saved` and `publish`. Publishing is
+local only: nothing is uploaded or reviewed yet.
+
 A module is a folder in `modules/`: `hatchling.toml` and one Rust file. Its id is
-a hash of its manifest, code and pinned dependencies. Publishing a change makes a
+a hash of its manifest, code, parent and pinned dependencies,
+rechecked every time it is loaded. Publishing a change makes a
 new id that records the old one as its parent; nothing is overwritten. The
 "touches" line comes from a text scan of the source and is not a sandbox.
 

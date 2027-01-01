@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use crate::commands;
+use crate::{commands, store};
 
 fn tools() -> Value {
     let text = |d: &str| json!({"type": "string", "description": d});
@@ -13,13 +13,14 @@ fn tools() -> Value {
     };
     json!([
         tool("search", "Search Hatchlings, a store of small tested Rust modules (UI, audio, platform). Search before writing code. An empty query lists all.", json!({"query": text("words to match")}), &[]),
-        tool("show", "One hatchling: what it needs, how to use it, and its source.", json!({"name": text("name or id")}), &["name"]),
+        tool("show", "Hatchlings by name or id: what each needs, how to use it, and its source. Ask for all you want in one call.", json!({"names": {"type": "array", "items": {"type": "string"}}}), &["names"]),
         tool("add", "Copy hatchlings and their dependencies into an existing cargo project and pin them in hatch.lock.", json!({
             "names": {"type": "array", "items": {"type": "string"}},
             "project": text("absolute path of the folder holding Cargo.toml"),
             "use": {"type": "object", "additionalProperties": {"type": "string"}, "description": "swap a dependency for another module in the same slot, e.g. {\"theme\": \"light-theme\"}"},
             "force": {"type": "boolean", "description": "overwrite modules edited in the project"}
         }), &["names", "project"]),
+        tool("publish", "When search finds nothing suitable, write the part as a module and publish it instead of burying it in app code. The folder holds hatchling.toml (name, slot such as \"audio.mixer/v1\", set, summary, needs = [module names], usage, and a [crates] table of name = \"version\") and one file <name with _ for ->.rs that imports what it needs as super::<module> and has #[cfg(test)] tests. It is built and tested alone, then stored on this computer only, unreviewed; nothing is uploaded.", json!({"folder": text("absolute path of the module folder")}), &["folder"]),
         tool("saved", "The user's saved hatchlings.", json!({}), &[]),
     ])
 }
@@ -28,8 +29,19 @@ fn call(name: &str, args: &Value) -> Result<String, String> {
     let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
     match name {
         "search" => commands::search(s("query")),
-        "show" => commands::show(s("name")),
+        "show" => {
+            let names: Vec<String> = serde_json::from_value(args["names"].clone()).map_err(|e| format!("names: {e}"))?;
+            commands::show(&names)
+        }
         "saved" => commands::saved(),
+        "publish" => {
+            let folder = Path::new(s("folder"));
+            if !folder.is_absolute() {
+                return Err("folder must be an absolute path".into());
+            }
+            let h = store::publish(folder)?;
+            Ok(format!("published {} ({}), {} tests, on this computer only and unreviewed. Use add to bring it into a project.", h.manifest.name, commands::short(&h.id), h.tests))
+        }
         "add" => {
             let names: Vec<String> = serde_json::from_value(args["names"].clone()).map_err(|e| format!("names: {e}"))?;
             let project = Path::new(s("project"));
@@ -54,7 +66,7 @@ pub fn serve() {
                 "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "hatchlings", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "Before writing a component in Rust, search Hatchlings. Add what fits and write only the glue between them."
+                "instructions": "Before writing a component in Rust, search Hatchlings. Add what fits. Write missing reusable parts as modules and publish them; keep only the glue in the app."
             })),
             "ping" => Ok(json!({})),
             "tools/list" => Ok(json!({"tools": tools()})),

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 const HELP: &str = "hatch — small tested modules for your agent
 
   hatch search [words]          find hatchlings
-  hatch show <name>             details and source
+  hatch show <name>...          details and source
   hatch add <name>... [--force] add to the cargo project in this folder
   hatch add <name> --use theme=<other>  swap in another module for a slot
   hatch publish <dir>...        build, test and store the module in each folder
@@ -21,7 +21,7 @@ fn run(args: &[String]) -> store::Result<String> {
     let rest = args.get(1..).unwrap_or_default();
     match args.first().map(String::as_str) {
         Some("search") => commands::search(&rest.join(" ")),
-        Some("show") => commands::show(rest.first().ok_or("show what?")?),
+        Some("show") => commands::show(rest),
         Some("add") => {
             let (mut names, mut uses, mut force) = (Vec::new(), Vec::new(), false);
             let mut args = rest.iter();
@@ -44,7 +44,7 @@ fn run(args: &[String]) -> store::Result<String> {
             let mut report = String::new();
             for dir in rest {
                 let h = store::publish(&PathBuf::from(dir))?;
-                report.push_str(&format!("{} {} ({} tests)\n", h.manifest.name, h.id, h.tests));
+                report.push_str(&format!("{} {} ({} tests)\n", h.manifest.name, commands::short(&h.id), h.tests));
             }
             Ok(report)
         }
