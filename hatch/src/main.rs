@@ -1,3 +1,4 @@
+mod api;
 mod commands;
 mod mcp;
 mod remote;
@@ -14,6 +15,7 @@ const HELP: &str = "hatch — small tested modules for your agent
   hatch add <name>... [--force] add to the cargo project in this folder
   hatch add <name> --use theme=<other>  swap in another module for a slot
   hatch publish <dir>...        build, test and store the module in each folder
+  hatch publish --breaking <dir>...  allow an update that takes something away
   hatch sync                    fetch shared modules
   hatch submit <name>...        propose your modules, one pull request each
   hatch save <name>             remember one
@@ -52,8 +54,9 @@ fn run(args: &[String]) -> store::Result<String> {
         }
         Some("publish") => {
             let mut report = String::new();
-            for dir in rest {
-                let h = store::publish(&PathBuf::from(dir))?;
+            let breaking = rest.iter().any(|a| a == "--breaking");
+            for dir in rest.iter().filter(|a| *a != "--breaking") {
+                let h = store::publish(&PathBuf::from(dir), breaking)?;
                 report.push_str(&format!("{} {} ({} tests)\n", h.manifest.name, commands::short(&h.id), h.tests));
             }
             Ok(report)

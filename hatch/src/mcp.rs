@@ -21,7 +21,7 @@ fn tools() -> Value {
             "use": {"type": "object", "additionalProperties": {"type": "string"}, "description": "swap a dependency for another module in the same slot, e.g. {\"theme\": \"light-theme\"}"},
             "force": {"type": "boolean", "description": "overwrite modules edited in the project"}
         }), &["names", "project"]),
-        tool("publish", "When search finds nothing suitable, write the part as a module and publish it instead of burying it in app code. The folder holds hatchling.toml (name, slot such as \"audio.mixer/v1\", set, summary, needs = [module names], usage, and a [crates] table of name = \"version\") and one file <name with _ for ->.rs that imports what it needs as super::<module> and has #[cfg(test)] tests. Take text the user sees as parameters, so another app can word it. To extend a module that exists, publish it again under the same name, keeping what it already offers, rather than a near-copy under a new name. It is built and tested alone, then stored on this computer only, unreviewed; nothing is uploaded.", json!({"folder": text("absolute path of the module folder")}), &["folder"]),
+        tool("publish", "When search finds nothing suitable, write the part as a module and publish it instead of burying it in app code. The folder holds hatchling.toml (name, slot such as \"audio.mixer/v1\", set, summary, needs = [module names], usage, and a [crates] table of name = \"version\") and one file <name with _ for ->.rs that imports what it needs as super::<module> and has #[cfg(test)] tests. Take text the user sees as parameters, so another app can word it. To extend a module that exists, publish it again under the same name, keeping what it already offers, rather than a near-copy under a new name; an update that removes or changes something public is refused. It is built and tested alone, then stored on this computer only, unreviewed; nothing is uploaded.", json!({"folder": text("absolute path of the module folder"), "breaking": {"type": "boolean", "description": "allow removing or changing what the last version offered; only if the user wants that"}}), &["folder"]),
         tool("submit", "Share published hatchlings with everyone: opens a public pull request for each, which can merge without anyone reading it. The first call only returns a warning; act on it, ask the user, then call again with confirmed: true.", json!({"names": {"type": "array", "items": {"type": "string"}}, "confirmed": {"type": "boolean", "description": "only after reading the warning and getting the user's yes"}}), &["names"]),
         tool("saved", "The user's saved hatchlings.", json!({}), &[]),
     ])
@@ -56,7 +56,7 @@ fn call(name: &str, args: &Value, warned: &mut BTreeSet<String>) -> Result<Strin
             if !folder.is_absolute() {
                 return Err("folder must be an absolute path".into());
             }
-            let h = store::publish(folder)?;
+            let h = store::publish(folder, args["breaking"].as_bool().unwrap_or(false))?;
             Ok(format!("published {} ({}), {} tests, on this computer only and unreviewed. Use add to bring it into a project. submit would make it public.", h.manifest.name, commands::short(&h.id), h.tests))
         }
         "add" => {
